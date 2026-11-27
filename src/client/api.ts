@@ -115,15 +115,21 @@ function writeLocalLeaderboard(
   return ranked.find((r) => r.username === 'u/LocalPlayer')?.rank ?? 1;
 }
 
+function isStaticHost(): boolean {
+  return typeof window !== 'undefined' && window.location.hostname.endsWith('github.io');
+}
+
 export async function fetchDailyPuzzle(date: string): Promise<DailyPayload> {
-  try {
-    const res = await fetch(`/api/daily?date=${encodeURIComponent(date)}`);
-    if (res.ok) {
-      const data = (await res.json()) as DailyPayload;
-      if (data && Array.isArray(data.tiles)) return data;
+  if (!isStaticHost()) {
+    try {
+      const res = await fetch(`/api/daily?date=${encodeURIComponent(date)}`);
+      if (res.ok) {
+        const data = (await res.json()) as DailyPayload;
+        if (data && Array.isArray(data.tiles)) return data;
+      }
+    } catch {
+      // Standalone static fallback
     }
-  } catch {
-    // Standalone static fallback
   }
 
   const puzzle = generateDailyPuzzle(date);
@@ -147,17 +153,19 @@ export async function submitSolution(
   moves: MoveAction[],
   elapsedSeconds: number
 ): Promise<SubmitResult> {
-  try {
-    const res = await fetch('/api/submit', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ date, moves, elapsedSeconds }),
-    });
-    if (res.ok) {
-      return (await res.json()) as SubmitResult;
+  if (!isStaticHost()) {
+    try {
+      const res = await fetch('/api/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date, moves, elapsedSeconds }),
+      });
+      if (res.ok) {
+        return (await res.json()) as SubmitResult;
+      }
+    } catch {
+      // Standalone static fallback
     }
-  } catch {
-    // Standalone static fallback
   }
 
   const puzzle = generateDailyPuzzle(date);
@@ -181,14 +189,16 @@ export async function submitSolution(
 }
 
 export async function fetchLeaderboard(date: string): Promise<LeaderboardRow[]> {
-  try {
-    const res = await fetch(`/api/leaderboard?date=${encodeURIComponent(date)}`);
-    if (res.ok) {
-      const data = (await res.json()) as { entries: LeaderboardRow[] };
-      if (Array.isArray(data.entries)) return data.entries;
+  if (!isStaticHost()) {
+    try {
+      const res = await fetch(`/api/leaderboard?date=${encodeURIComponent(date)}`);
+      if (res.ok) {
+        const data = (await res.json()) as { entries: LeaderboardRow[] };
+        if (Array.isArray(data.entries)) return data.entries;
+      }
+    } catch {
+      // Standalone static fallback
     }
-  } catch {
-    // Standalone static fallback
   }
   return readLocalLeaderboard(date);
 }
