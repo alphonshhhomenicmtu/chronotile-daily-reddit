@@ -1,0 +1,33 @@
+{
+  "name": "chronotile-daily",
+  "version": "1.0.0",
+  "private": true,
+  "description": "60-second daily spatial circuit-routing and temporal-flip logic puzzle built for Reddit Devvit Web.",
+  "type": "module",
+  "scripts": {
+    "dev:client": "vite",
+    "build:client": "vite build",
+    "build:server": "esbuild src/server/index.ts --bundle --platform=node --target=node22 --format=cjs --outfile=dist/server/index.cjs",
+    "build": "tsc --noEmit && npm run build:client && npm run build:server",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@devvit/web": "^0.15.6",
+    "express": "^4.21.2",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "esbuild": "^0.24.2",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5",
+    "vitest": "^2.1.8"
+  }
+}
