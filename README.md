@@ -2,7 +2,7 @@
 
 **ChronoTile Daily** is a 60-second daily spatial circuit-routing and temporal-flip logic puzzle built on **Reddit Devvit Web** (`@devvit/web`).
 
-Every player worldwide receives the exact same deterministic 6x6 daily circuit puzzle keyed by UTC date. Rotate neon conduit tiles to route power from the **Source** through both **Gold Relay Cores** into the **Sink** before the 60-second timer expires—while accounting for **Chrono-Lock** tiles that automatically shift +90° every 2 moves.
+Every player worldwide gets the same 6x6 circuit for that UTC date. Rotate the neon tiles to route power from the **Source** through both **Gold Relay Cores** into the **Sink** before 60 seconds run out. Purple **Chrono-Lock** tiles still shift +90° every 2 moves.
 
 ## Live Demo & Docs
 
@@ -19,7 +19,7 @@ Every player worldwide receives the exact same deterministic 6x6 daily circuit p
 - **Anti-Cheat Server Replay Verification (`src/server/index.ts`)**: `POST /api/submit` replays the submitted move list from the initial daily board on the server before recording any score to Devvit Redis.
 - **1-Click Reddit Scorecard (`formatRedditScorecard`)**: Generates a spoiler-free emoji grid with Move Efficiency (`Par` / `Gold` / `Silver`), Time, and Streak ready to paste into Reddit post comments.
 - **7-Day Practice Archive & Top-10 Subreddit Leaderboard**: Play past puzzles or compete for #1 on the daily subreddit leaderboard.
-- **Dual-Mode Runtime**: Runs natively inside Reddit Devvit Web (`@devvit/web/server` + Redis) and falls back cleanly to standalone Express or static browser play (`localStorage`) for local QA and GitHub Pages demos.
+- **Dual-Mode Runtime**: Inside Reddit it uses `@devvit/web/server` and Redis. Outside Reddit it runs on Express or as a static GitHub Pages build and keeps the score in `localStorage`.
 
 ## Project Structure
 
