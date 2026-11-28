@@ -47,10 +47,11 @@ describe('ChronoTile Server API', () => {
   });
 
   it('GET /api/daily returns puzzle without leaking optimalMoves', async () => {
-    const res = await fetch(`${ctx.baseUrl}/api/daily?date=2026-12-08`);
+    const today = getUtcDateString();
+    const res = await fetch(`${ctx.baseUrl}/api/daily?date=${today}`);
     expect(res.status).toBe(200);
     const body = (await res.json()) as Record<string, unknown>;
-    expect(body.date).toBe('2026-12-08');
+    expect(body.date).toBe(today);
     expect(body.par).toBeTypeOf('number');
     expect(body.optimalMoves).toBeUndefined();
     expect(Array.isArray(body.tiles)).toBe(true);
@@ -87,7 +88,7 @@ describe('ChronoTile Server API', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        date: '2026-12-08',
+        date: '2026-11-01',
         moves: [{ row: 0, col: 1 }],
         elapsedSeconds: 10,
       }),
@@ -111,12 +112,13 @@ describe('ChronoTile Server API', () => {
   });
 
   it('POST /api/submit rejects out-of-range elapsedSeconds (> 60)', async () => {
-    const puzzle = generateDailyPuzzle('2026-12-08');
+    const today = getUtcDateString();
+    const puzzle = generateDailyPuzzle(today);
     const res = await fetch(`${ctx.baseUrl}/api/submit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        date: '2026-12-08',
+        date: today,
         moves: puzzle.optimalMoves,
         elapsedSeconds: 61,
       }),
@@ -125,7 +127,7 @@ describe('ChronoTile Server API', () => {
   });
 
   it('GET /api/leaderboard ranks by fewest moves then fastest time and caps at 10', async () => {
-    const date = '2026-12-08';
+    const date = getUtcDateString();
     const puzzle = generateDailyPuzzle(date);
     // Find a valid extra decoy move or just vary elapsedSeconds across 12 users
     for (let i = 1; i <= 12; i++) {
@@ -174,5 +176,81 @@ describe('ChronoTile Server API', () => {
     const b2 = (await s2.json()) as { streak: number; totalSolved: number };
     expect(b2.streak).toBe(1);
     expect(b2.totalSolved).toBe(1);
+  });
+
+  it('rejects overflow calendar dates instead of rolling them forward', async () => {
+    for (const date of ['2026-02-31', '2026-11-31', '2026-13-01']) {
+      const daily = await fetch(`${ctx.baseUrl}/api/daily?date=${date}`);
+      expect(daily.status).toBe(400);
+      const dailyBody = (await daily.json()) as { date?: string };
+      expect(dailyBody.date).toBeUndefined();
+
+      const submit = await fetch(`${ctx.baseUrl}/api/submit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          date,
+          moves: [{ row: 0, col: 0 }],
+          elapsedSeconds: 10,
+        }),
+      });
+      expect(submit.status).toBe(400);
+      expect(await ctx.store.get(`leaderboard:${date}`)).toBeNull();
+      expect(await ctx.store.get('leaderboard:2026-03-03')).toBeNull();
+      expect(await ctx.store.get('leaderboard:2026-12-01')).toBeNull();
+    }
+  });
+
+  it('rejects dates after today UTC', async () => {
+    const today = getUtcDateString();
+    const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+    const puzzle = generateDailyPuzzle(tomorrow);
+
+    const daily = await fetch(`${ctx.baseUrl}/api/daily?date=${tomorrow}`);
+    expect(daily.status).toBe(400);
+
+    const submit = await fetch(`${ctx.baseUrl}/api/submit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        date: tomorrow,
+        moves: puzzle.optimalMoves,
+        elapsedSeconds: 12,
+      }),
+    });
+    expect(submit.status).toBe(400);
+    expect(await ctx.store.get(`leaderboard:${tomorrow}`)).toBeNull();
+
+    const board = await fetch(`${ctx.baseUrl}/api/leaderboard?date=${tomorrow}`);
+    expect(board.status).toBe(400);
+  });
+
+  it('does not write a shared anon-player row when Devvit userId is missing', async () => {
+    ctx.setUser('   ', 'u/ChronoPlayer');
+    const today = getUtcDateString();
+    const puzzle = generateDailyPuzzle(today);
+
+    const submit = await fetch(`${ctx.baseUrl}/api/submit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        date: today,
+        moves: puzzle.optimalMoves,
+        elapsedSeconds: 15,
+      }),
+    });
+    expect(submit.status).toBe(401);
+    const body = (await submit.json()) as { accepted: boolean };
+    expect(body.accepted).toBe(false);
+    expect(await ctx.store.get(`leaderboard:${today}`)).toBeNull();
+    expect(await ctx.store.get('streak:anon-player')).toBeNull();
+    expect(await ctx.store.get('streak:')).toBeNull();
+
+    const streak = await fetch(`${ctx.baseUrl}/api/streak`);
+    expect(streak.status).toBe(200);
+    const streakBody = (await streak.json()) as { streak: number; totalSolved: number };
+    expect(streakBody.streak).toBe(0);
+    expect(streakBody.totalSolved).toBe(0);
+    expect(await ctx.store.get('streak:anon-player')).toBeNull();
   });
 });

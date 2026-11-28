@@ -5,6 +5,7 @@ import {
   generateDailyPuzzle,
   getEfficiencyTier,
   getUtcDateString,
+  isPlayableUtcDate,
   verifySolutionReplay,
   type EfficiencyTier,
   type MoveAction,
@@ -43,7 +44,15 @@ export function createMemoryStore(): KvStore {
   };
 }
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+function authenticatedUser(
+  getUser: () => { userId: string; username: string }
+): { userId: string; username: string } | null {
+  const user = getUser();
+  const userId = typeof user?.userId === 'string' ? user.userId.trim() : '';
+  if (!userId) return null;
+  const username = typeof user.username === 'string' ? user.username.trim() : '';
+  return { userId, username: username || 'u/ChronoPlayer' };
+}
 
 function isPreviousUtcDay(prev: string, current: string): boolean {
   const t1 = Date.parse(`${prev}T00:00:00Z`);
@@ -87,11 +96,12 @@ export function createApp(deps?: Partial<AppDependencies>) {
     deps?.getUser ??
     (() => {
       try {
-        const userId = context.userId ?? 'anon-player';
+        const userId = typeof context.userId === 'string' ? context.userId.trim() : '';
+        if (!userId) return { userId: '', username: '' };
         const username = context.username ?? 'u/ChronoPlayer';
         return { userId, username };
       } catch {
-        return { userId: 'anon-player', username: 'u/ChronoPlayer' };
+        return { userId: '', username: '' };
       }
     });
 
@@ -106,14 +116,17 @@ export function createApp(deps?: Partial<AppDependencies>) {
 
   router.get('/api/daily', async (req: Request, res: Response) => {
     try {
-      const requestedDate =
-        typeof req.query.date === 'string' && DATE_RE.test(req.query.date)
-          ? req.query.date
-          : getUtcDateString();
+      const today = getUtcDateString();
+      const rawDate = typeof req.query.date === 'string' ? req.query.date : '';
+      if (rawDate && !isPlayableUtcDate(rawDate, today)) {
+        res.status(400).json({ error: 'Invalid or future YYYY-MM-DD date' });
+        return;
+      }
+      const requestedDate = rawDate || today;
 
       const puzzle = generateDailyPuzzle(requestedDate);
-      const { userId } = getUser();
-      const rawStreak = await store.get(`streak:${userId}`);
+      const user = authenticatedUser(getUser);
+      const rawStreak = user ? await store.get(`streak:${user.userId}`) : null;
       const streak: StreakRecord = rawStreak
         ? (JSON.parse(rawStreak) as StreakRecord)
         : { streak: 0, bestStreak: 0, lastSolvedDate: null, totalSolved: 0 };
@@ -144,8 +157,9 @@ export function createApp(deps?: Partial<AppDependencies>) {
         elapsedSeconds?: number;
       };
 
-      if (!date || !DATE_RE.test(date)) {
-        res.status(400).json({ error: 'Invalid or missing YYYY-MM-DD date' });
+      const todayForDate = getUtcDateString();
+      if (!date || !isPlayableUtcDate(date, todayForDate)) {
+        res.status(400).json({ accepted: false, error: 'Invalid or future YYYY-MM-DD date' });
         return;
       }
       if (!Array.isArray(moves) || moves.length === 0) {
@@ -172,7 +186,12 @@ export function createApp(deps?: Partial<AppDependencies>) {
         return;
       }
 
-      const { userId, username } = getUser();
+      const user = authenticatedUser(getUser);
+      if (!user) {
+        res.status(401).json({ accepted: false, error: 'Authentication required' });
+        return;
+      }
+      const { userId, username } = user;
       const tier = getEfficiencyTier(replay.moves, puzzle.par);
       const roundedTime = Math.round(elapsedSeconds);
 
@@ -245,10 +264,13 @@ export function createApp(deps?: Partial<AppDependencies>) {
 
   router.get('/api/leaderboard', async (req: Request, res: Response) => {
     try {
-      const date =
-        typeof req.query.date === 'string' && DATE_RE.test(req.query.date)
-          ? req.query.date
-          : getUtcDateString();
+      const today = getUtcDateString();
+      const rawDate = typeof req.query.date === 'string' ? req.query.date : '';
+      if (rawDate && !isPlayableUtcDate(rawDate, today)) {
+        res.status(400).json({ error: 'Invalid or future YYYY-MM-DD date' });
+        return;
+      }
+      const date = rawDate || today;
       const rawLb = await store.get(`leaderboard:${date}`);
       const entries: LeaderboardEntry[] = rawLb ? (JSON.parse(rawLb) as LeaderboardEntry[]) : [];
       const top10 = sortLeaderboard(entries)
@@ -270,8 +292,12 @@ export function createApp(deps?: Partial<AppDependencies>) {
 
   router.get('/api/streak', async (_req: Request, res: Response) => {
     try {
-      const { userId } = getUser();
-      const rawStreak = await store.get(`streak:${userId}`);
+      const user = authenticatedUser(getUser);
+      if (!user) {
+        res.json({ streak: 0, bestStreak: 0, lastSolvedDate: null, totalSolved: 0 });
+        return;
+      }
+      const rawStreak = await store.get(`streak:${user.userId}`);
       const streak: StreakRecord = rawStreak
         ? (JSON.parse(rawStreak) as StreakRecord)
         : { streak: 0, bestStreak: 0, lastSolvedDate: null, totalSolved: 0 };

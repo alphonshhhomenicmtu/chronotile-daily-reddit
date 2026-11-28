@@ -1,5 +1,8 @@
 # ChronoTile Daily
 
+
+- **Narrated 1080p Demo (YouTube)**: https://www.youtube.com/watch?v=IMGJi6hRVio
+
 **ChronoTile Daily** is a 60-second daily spatial circuit-routing and temporal-flip logic puzzle built on **Reddit Devvit Web** (`@devvit/web`).
 
 Every player worldwide gets the same 6x6 circuit for that UTC date. Rotate the neon tiles to route power from the **Source** through both **Gold Relay Cores** into the **Sink** before 60 seconds run out. Purple **Chrono-Lock** tiles still shift +90° every 2 moves.

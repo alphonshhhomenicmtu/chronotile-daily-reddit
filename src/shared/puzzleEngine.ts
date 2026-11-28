@@ -75,6 +75,24 @@ export function getUtcDateString(date: Date = new Date()): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** True only when `date` is a real UTC calendar day. `2026-02-31` does not roll into March. */
+export function isStrictUtcDate(date: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const year = Number(date.slice(0, 4));
+  const month = Number(date.slice(5, 7));
+  const day = Number(date.slice(8, 10));
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return false;
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const utc = new Date(Date.UTC(year, month - 1, day));
+  if (Number.isNaN(utc.getTime())) return false;
+  return getUtcDateString(utc) === date;
+}
+
+/** Playable daily dates are real calendar days on or before `todayUtc`. */
+export function isPlayableUtcDate(date: string, todayUtc: string): boolean {
+  return isStrictUtcDate(date) && isStrictUtcDate(todayUtc) && date <= todayUtc;
+}
+
 /** Returns puzzle number (days since 2026-01-01 UTC). */
 export function getPuzzleNumber(dateStr: string): number {
   const epoch = Date.UTC(2026, 0, 1);
