@@ -1,5 +1,5 @@
 import express, { type Request, type Response } from 'express';
-import { createServer, context, getServerPort, redis } from '@devvit/web/server';
+import { createServer, context, getServerPort, redis, reddit } from '@devvit/web/server';
 import {
   TIME_LIMIT_SECONDS,
   generateDailyPuzzle,
@@ -305,6 +305,46 @@ export function createApp(deps?: Partial<AppDependencies>) {
     } catch (err) {
       console.error('GET /api/streak error:', err);
       res.status(500).json({ error: 'Failed to fetch streak' });
+    }
+  });
+
+  async function submitChronoTileCustomPost(): Promise<{ postId: string; subredditName: string } | null> {
+    const subredditName = context.subredditName;
+    if (!subredditName) return null;
+    const post = await reddit.submitCustomPost({
+      subredditName,
+      title: `ChronoTile Daily (${getUtcDateString()}) — 60s Circuit Logic Puzzle`,
+    });
+    return { postId: post.id, subredditName };
+  }
+
+  router.post('/internal/on-app-install', async (_req: Request, res: Response) => {
+    try {
+      const created = await submitChronoTileCustomPost();
+      if (!created) {
+        res.status(400).json({ status: 'error', message: 'subredditName is required' });
+        return;
+      }
+      res.json({ status: 'success', ...created });
+    } catch (err) {
+      console.error('POST /internal/on-app-install error:', err);
+      res.status(500).json({ status: 'error', message: 'Failed to create initial post' });
+    }
+  });
+
+  router.post('/internal/menu/post-create', async (_req: Request, res: Response) => {
+    try {
+      const created = await submitChronoTileCustomPost();
+      if (!created) {
+        res.status(400).json({ status: 'error', message: 'subredditName is required' });
+        return;
+      }
+      res.json({
+        navigateTo: `https://reddit.com/r/${created.subredditName}/comments/${created.postId}`,
+      });
+    } catch (err) {
+      console.error('POST /internal/menu/post-create error:', err);
+      res.status(400).json({ status: 'error', message: 'Failed to create ChronoTile Daily post' });
     }
   });
 

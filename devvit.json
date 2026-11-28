@@ -15,6 +15,24 @@
     "entry": "index.cjs"
   },
   "permissions": {
-    "redis": true
+    "redis": true,
+    "reddit": true
+  },
+  "menu": {
+    "items": [
+      {
+        "label": "Create ChronoTile Daily Post",
+        "description": "Publish today's interactive ChronoTile Daily circuit puzzle",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/post-create"
+      }
+    ]
+  },
+  "triggers": {
+    "onAppInstall": "/internal/on-app-install"
+  },
+  "dev": {
+    "subreddit": "chronotile_daily_dev"
   }
 }

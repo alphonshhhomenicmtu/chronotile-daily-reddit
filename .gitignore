@@ -3,3 +3,5 @@ dist/
 docs/demo-1080p.mp4
 .DS_Store
 *.log
+.env
+.env.*
