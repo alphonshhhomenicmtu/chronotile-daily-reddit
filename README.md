@@ -12,7 +12,7 @@ Every player worldwide gets the same 6x6 circuit for that UTC date. Rotate the n
 - **Live Playable Demo (GitHub Pages)**: [https://alphonshhhomenicmtu.github.io/chronotile-daily-reddit/](https://alphonshhhomenicmtu.github.io/chronotile-daily-reddit/)
 - **8-Slide Architecture & Game Design Deck (PDF)**: [chronotile-deck.pdf](https://alphonshhhomenicmtu.github.io/chronotile-daily-reddit/chronotile-deck.pdf) ([local copy](./docs/chronotile-deck.pdf))
 - **Devvit Deployment Guide**: [DEVVIT_DEPLOY_CHECKLIST.md](./DEVVIT_DEPLOY_CHECKLIST.md)
-- **Verification**: `33/33` Vitest tests passing (including `365-day` & `10-year` solvability check in `~830ms`), `tsc --noEmit` clean, `0` Chrome runtime errors.
+- **Verification**: `36/36` Vitest tests passing (including `365-day` & `10-year` solvability check in `~830ms`), `tsc --noEmit` clean, `0` Chrome runtime errors.
 
 ## Key Features
 
