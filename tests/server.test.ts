@@ -253,4 +253,32 @@ describe('ChronoTile Server API', () => {
     expect(streakBody.totalSolved).toBe(0);
     expect(await ctx.store.get('streak:anon-player')).toBeNull();
   });
+
+  it('returns 401 before replaying moves for unauthenticated callers (no solution oracle)', async () => {
+    ctx.setUser('', '');
+    const today = getUtcDateString();
+    const res = await fetch(`${ctx.baseUrl}/api/submit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        date: today,
+        moves: [{ row: 0, col: 0 }],
+        elapsedSeconds: 10,
+      }),
+    });
+    expect(res.status).toBe(401);
+    const body = (await res.json()) as { accepted: boolean; error: string };
+    expect(body.accepted).toBe(false);
+  });
+
+  it('returns 400 on malformed non-object JSON bodies instead of 500', async () => {
+    const res = await fetch(`${ctx.baseUrl}/api/submit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(['not', 'an', 'object']),
+    });
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { accepted: boolean };
+    expect(body.accepted).toBe(false);
+  });
 });

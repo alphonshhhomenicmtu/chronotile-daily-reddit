@@ -103,7 +103,7 @@ export default function App() {
   const [secondsLeft, setSecondsLeft] = useState<number>(TIME_LIMIT_SECONDS);
   const [timerActive, setTimerActive] = useState<boolean>(false);
   const [status, setStatus] = useState<'loading' | 'playing' | 'won' | 'lost'>('loading');
-  const [copied, setCopied] = useState<boolean>(false);
+  const [copied, setCopied] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [showLeaderboard, setShowLeaderboard] = useState<boolean>(false);
   const [showHelp, setShowHelp] = useState<boolean>(false);
   const [leaderboard, setLeaderboard] = useState<LeaderboardRow[]>([]);
@@ -111,9 +111,20 @@ export default function App() {
   const [streakDays, setStreakDays] = useState<number>(0);
 
   useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowLeaderboard(false);
+        setShowHelp(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     setStatus('loading');
-    setCopied(false);
+    setCopied('idle');
     setSubmitRank(null);
     fetchDailyPuzzle(selectedDate).then((data) => {
       if (cancelled) return;
@@ -181,7 +192,8 @@ export default function App() {
     setSecondsLeft(payload.timeLimitSeconds);
     setTimerActive(false);
     setStatus('playing');
-    setCopied(false);
+    setSubmitRank(null);
+    setCopied('idle');
   };
 
   const handleUndo = () => {
@@ -226,13 +238,32 @@ export default function App() {
   }, [payload, tiles, moveCount, secondsLeft, streakDays, status]);
 
   const handleCopyScorecard = async () => {
+    let ok = false;
     try {
-      await navigator.clipboard.writeText(scorecardText);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(scorecardText);
+        ok = true;
+      }
     } catch {
-      setCopied(true);
+      ok = false;
     }
+    if (!ok) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = scorecardText;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch {
+        ok = false;
+      }
+    }
+    setCopied(ok ? 'copied' : 'failed');
+    window.setTimeout(() => setCopied('idle'), 2000);
   };
 
   return (
@@ -373,7 +404,7 @@ export default function App() {
             <p className="subline">
               Moves: {moveCount} (Par {payload.par}) · Time:{' '}
               {TIME_LIMIT_SECONDS - secondsLeft}s
-              {submitRank ? ` · Subreddit Rank #${submitRank}` : ''}
+              {status === 'won' && submitRank ? ` · Subreddit Rank #${submitRank}` : ''}
             </p>
             <pre className="scorecard-pre">{scorecardText}</pre>
             <div className="btn-group">
@@ -382,7 +413,11 @@ export default function App() {
                 className="btn btn-primary"
                 onClick={handleCopyScorecard}
               >
-                {copied ? 'Copied Scorecard!' : 'Copy Reddit Scorecard'}
+                {copied === 'copied'
+                  ? 'Copied Scorecard!'
+                  : copied === 'failed'
+                  ? 'Select Text Above to Copy'
+                  : 'Copy Reddit Scorecard'}
               </button>
               <button type="button" className="btn" onClick={openLeaderboard}>
                 Leaderboard

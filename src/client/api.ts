@@ -97,14 +97,26 @@ function writeLocalLeaderboard(
   elapsedSeconds: number,
   tier: EfficiencyTier
 ): number {
-  const existing = readLocalLeaderboard(date).filter((r) => r.username !== 'u/LocalPlayer');
-  existing.push({
+  const existing = readLocalLeaderboard(date);
+  const prevIdx = existing.findIndex((r) => r.username === 'u/LocalPlayer');
+  const nextRow: LeaderboardRow = {
     rank: 0,
     username: 'u/LocalPlayer',
     moves,
     elapsedSeconds,
     tier,
-  });
+  };
+  if (prevIdx >= 0) {
+    const prev = existing[prevIdx];
+    const isBetter =
+      nextRow.moves < prev.moves ||
+      (nextRow.moves === prev.moves && nextRow.elapsedSeconds < prev.elapsedSeconds);
+    if (isBetter) {
+      existing[prevIdx] = nextRow;
+    }
+  } else {
+    existing.push(nextRow);
+  }
   existing.sort((a, b) => a.moves - b.moves || a.elapsedSeconds - b.elapsedSeconds);
   const ranked = existing.slice(0, 10).map((r, i) => ({ ...r, rank: i + 1 }));
   try {
@@ -116,7 +128,10 @@ function writeLocalLeaderboard(
 }
 
 function isStaticHost(): boolean {
-  return typeof window !== 'undefined' && window.location.hostname.endsWith('github.io');
+  return (
+    typeof window !== 'undefined' &&
+    (window.location.hostname.endsWith('github.io') || window.location.protocol === 'file:')
+  );
 }
 
 export async function fetchDailyPuzzle(date: string): Promise<DailyPayload> {
@@ -154,17 +169,34 @@ export async function submitSolution(
   elapsedSeconds: number
 ): Promise<SubmitResult> {
   if (!isStaticHost()) {
+    let res: Response | null = null;
     try {
-      const res = await fetch('/api/submit', {
+      res = await fetch('/api/submit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ date, moves, elapsedSeconds }),
       });
+    } catch {
+      // Network error -> standalone static fallback below
+    }
+    if (res) {
       if (res.ok) {
         return (await res.json()) as SubmitResult;
       }
-    } catch {
-      // Standalone static fallback
+      // Only fall back to localStorage when no /api backend is mounted (404).
+      // Explicit server rejections (400/401/403/5xx) must not forge a local subreddit rank.
+      if (res.status !== 404) {
+        let errMsg = `Submission rejected (HTTP ${res.status})`;
+        try {
+          const errBody = (await res.json()) as { error?: string };
+          if (typeof errBody?.error === 'string' && errBody.error.trim()) {
+            errMsg = errBody.error;
+          }
+        } catch {
+          // ignore non-JSON error body
+        }
+        throw new Error(errMsg);
+      }
     }
   }
 

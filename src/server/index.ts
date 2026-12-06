@@ -151,28 +151,40 @@ export function createApp(deps?: Partial<AppDependencies>) {
 
   router.post('/api/submit', async (req: Request, res: Response) => {
     try {
-      const { date, moves, elapsedSeconds } = req.body as {
-        date?: string;
-        moves?: MoveAction[];
-        elapsedSeconds?: number;
-      };
+      const user = authenticatedUser(getUser);
+      if (!user) {
+        res.status(401).json({ accepted: false, error: 'Authentication required' });
+        return;
+      }
+
+      const body =
+        req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+          ? (req.body as {
+              date?: unknown;
+              moves?: unknown;
+              elapsedSeconds?: unknown;
+            })
+          : {};
+      const date = typeof body.date === 'string' ? body.date : undefined;
+      const moves = Array.isArray(body.moves) ? (body.moves as MoveAction[]) : undefined;
+      const elapsedSeconds = typeof body.elapsedSeconds === 'number' ? body.elapsedSeconds : undefined;
 
       const todayForDate = getUtcDateString();
       if (!date || !isPlayableUtcDate(date, todayForDate)) {
         res.status(400).json({ accepted: false, error: 'Invalid or future YYYY-MM-DD date' });
         return;
       }
-      if (!Array.isArray(moves) || moves.length === 0) {
-        res.status(400).json({ error: 'Missing move sequence' });
+      if (!moves || moves.length === 0) {
+        res.status(400).json({ accepted: false, error: 'Missing move sequence' });
         return;
       }
       if (
-        typeof elapsedSeconds !== 'number' ||
+        elapsedSeconds === undefined ||
         !Number.isFinite(elapsedSeconds) ||
         elapsedSeconds < 0 ||
         elapsedSeconds > TIME_LIMIT_SECONDS
       ) {
-        res.status(400).json({ error: 'Invalid elapsedSeconds' });
+        res.status(400).json({ accepted: false, error: 'Invalid elapsedSeconds' });
         return;
       }
 
@@ -186,11 +198,6 @@ export function createApp(deps?: Partial<AppDependencies>) {
         return;
       }
 
-      const user = authenticatedUser(getUser);
-      if (!user) {
-        res.status(401).json({ accepted: false, error: 'Authentication required' });
-        return;
-      }
       const { userId, username } = user;
       const tier = getEfficiencyTier(replay.moves, puzzle.par);
       const roundedTime = Math.round(elapsedSeconds);
